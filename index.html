@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TinyURL</title>
+    <style>
+        body {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 0px;
+            margin: 0px;
+        }
+
+        .heading {
+            height: 200px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .heading h1 {
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .heading p {
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+        }
+
+        hr {
+            border: 3px solid black;
+            width: 100%;
+        }
+
+        .app-body {
+            flex-grow: 1;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .input-area {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .input-area>output {
+            border: 1px solid;
+            flex-grow: 1;
+            margin-top: 20px;
+        }
+
+        .url-input {
+            margin-top: 20px;
+        }
+
+        .url-input>input[type="url"] {
+            width: 300px;
+            padding: 10px;
+            outline: none;
+            border: 3px solid black;
+            outline: none;
+        }
+
+        .url-input>input[type="url"]:focus {
+            border-color: blue;
+        }
+
+        .url-input>button {
+            background: green;
+            color: white;
+            padding: 8px;
+            border-radius: 10px;
+            margin-left: 5px;
+            font-family: cursive;
+        }
+
+        .output {
+            margin: 20px;
+            border: 2px solid;
+            width: 400px;
+            display: flex;
+            flex-direction: column;
+            display: none;
+        }
+
+        .output .status {
+            text-align: center;
+            font-size: medium;
+            margin: 0px;
+            padding: 5px;
+
+            font-family: 'Segoe UI';
+            font-style: italic;
+        }
+
+        .output hr {
+            margin: 0px;
+            border: 1px solid black;
+        }
+
+        .link-container {
+            margin-top: 10px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+
+        .link-container>span {
+            font-family: Arial;
+            font-size: small;
+            font-weight: bold;
+            margin: 0px 10px;
+        }
+
+        .copy {
+            margin-left: auto;
+            background: url("copy-icon.png");
+            width: 20px;
+            margin-right: 10px;
+            height: 20px;
+        }
+
+        .main-button {
+            background: green;
+            color: white;
+            padding: 8px;
+            border-radius: 10px;
+            margin-left: 5px;
+            font-family: cursive;
+            margin: 5px;
+        }
+
+        .url-table {
+            border-collapse: collapse;
+            border: 2px solid rgb(140 140 140);
+            font-family: sans-serif;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+        }
+
+        .url-table th,
+        td {
+            border: 1px solid rgb(160 160 160);
+            padding: 8px 10px;
+        }
+
+        .url-table th[scope="col"] {
+            background-color: #505050;
+            color: white;
+        }
+
+        .url-table th[scope="row"] {
+            background-color: #d6ecd4;
+        }
+
+        .url-table td {
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+    <section class="heading">
+        <header>
+            <h1>Tiny URL</h1>
+        </header>
+        <p>Compress URLs conveniently with no hassle.</p>
+    </section>
+    <hr>
+    <section class="app-body" id="output-area">
+
+        <button id="create-url" class="main-button" onclick="createURL()"> Compress any new URL </button>
+        <button id="view-url" class="main-button" onclick="viewURL()"> View compressed URLs</button>
+    </section>
+
+    <script>
+        // ----------------------------------------- Fetch Functions
+        
+        async function handleSubmit() {
+            event.preventDefault(); // Prevent form submission
+            const link = document.getElementById("text-url").value;
+            if (!link) return;
+
+            // 2. IMPORTANT: Pydantic requires 'http', so we force add it if missing
+            if (!link.startsWith('http://') && !link.startsWith('https://')) {
+                link = 'https://' + link;
+            }
+
+            try {
+                
+                const response = await fetch("/add", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({"url":link})
+                })
+                const result = await response.json();
+                renderResult(result);
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        const fetchallURLs = async () => {
+            try {
+                const response = await fetch('/all');
+                const result = await response.json();
+                return result;
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // ----------------------------------------- Render Functions
+        function resetBody() {
+            const area = document.getElementById("output-area");
+            area.innerHTML = `
+                <button id="create-url" class="main-button" onclick = "createURL()"> Compress any new URL </button>
+                <button id="view-url"  class="main-button" onclick = "viewURL()"> View compressed URLs</button>
+            `
+        }
+
+        function createURL() {
+            const area = document.getElementById("output-area");
+            area.innerHTML = `
+        <form class="url-input">
+            <input type="url" id="text-url" placeholder="Enter URL to shorten" required />
+            <button type="button" id="submit-url" onclick="handleSubmit()">Submit</button>
+        </form>
+        <output class="output" id="output"></output>
+        <button onclick="resetBody()" type="button" class="main-button">Back</button>
+        `;
+        }
+
+        function copyToClipboard(textToCopy) {
+            // 1. Use the Clipboard API to write the text
+            navigator.clipboard.writeText(textToCopy)
+                .then(() => {
+                    // 2. Success feedback (Optional but recommended)
+                    alert("Link copied to clipboard: " + textToCopy);
+                })
+                .catch(err => {
+                    // 3. Error handling
+                    console.error('Failed to copy: ', err);
+                });
+        }
+
+        async function viewURL() {
+            const output = document.getElementById("output-area");
+            const result = await fetchallURLs();
+            const initialTable = `
+                    <table class="url-table">
+                <tr>
+                    <th scope="col">URL</th>
+                    <th scope="col">Shortened URL</th>
+                </tr>`
+
+            const endTable = `</table>
+                <button onclick="resetBody()" class="main-button">Back</button>`
+
+            if (result?.mappings) {
+
+                const allmappins = result.mappings;
+                const tableBody = allmappins.map((url) => {
+                    const path = "http://127.0.0.1:8000/" + url.url_code;
+                    return `
+                        <tr>
+                            <th scope="col">${url.longUrl}</th>
+                            <th>${path}</th>
+                        </tr>
+                    `
+                }).join("");
+                const HTML = initialTable + tableBody + endTable;
+                output.innerHTML = HTML;
+
+            }
+        }
+        function renderResult(result) {
+            
+            document.getElementById("output").style.display = 'flex';
+            document.getElementById("output").style.borderColor = 'green';
+            if (result?.message) {
+                if (result?.url) {
+                    link = "http://127.0.0.1:8000/" + result.url;
+                    document.getElementById("output").innerHTML = `
+                        <p class="status">${result.message}</p>
+                        <hr>
+                        <div class="link-container">
+                            <span>Your shortened link:</span>
+                            <p>${link}</p>
+                            <img src="/static/copy-icon.png" class="copy" alt="Copy the link" onclick="copyToClipboard('${link}')">
+                        </div>
+                    `
+                }
+            } else if (result?.error) {
+                document.getElementById("output").innerHTML = `
+                    <p class="status">Error</p>
+                        <hr>
+                        <div class="link-container">
+                            <span>${result.error}</span>
+                        </div>
+                        `;
+                document.getElementById("output").style.borderColor = "red";
+            }
+        }
+
+
+    </script>
+</body>
+
+</html>
